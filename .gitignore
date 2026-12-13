@@ -1,0 +1,16 @@
+*.o
+*.elf
+*.prx
+*.pwix
+*.log
+*.bin
+*.iso
+*.pbp
+*.rar
+*.zip
+__pycache__/
+build/
+generated/
+personal-sources/
+.upstream-*/
+exports.c
