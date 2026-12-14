@@ -22,11 +22,13 @@ POPSWide widens the view in PS1 games on PSP and PS Vita. It works automatically
    Use `ms0:` for the card and `ef0:` for PSP Go internal storage.
 4. Start a PS1 game. Press **HOME** and set the screen mode to **Full Screen**.
 
-Tap **L + R + SELECT** to check the current mode. Hold for one second to switch modes or turn widescreen off. Your choice is saved for each game. If the picture stays the same, exit the game and start it again.
+On PSP, tap **L + R + SELECT** to see the current mode. Hold the same buttons for at least one second to switch modes or turn widescreen off. Your choice is saved per game. Some changes take effect after you exit and relaunch the game.
 
 <p align="center"><img src="assets/compatibility.png" width="800" alt="Compatibility"></p>
 
-Requires custom firmware. I've tested POPS on PSP-1000, PSP-2000, PSP-3000, PSP Go, PSP Street and PS Vita 1000 without issues. PS Vita 2000 is the only model I haven't tested.
+Requires custom firmware. I've tested POPS on PSP-1000, PSP-2000, PSP-3000, PSP Go, PSP Street and PS Vita 1000. I haven't tested PS Vita 2000 yet.
+
+**PS Vita (Adrenaline)** displays PS1 games differently, so POPSWide can't show on-screen notifications. Widescreen can still work without them. To try switching modes, hold **L + R + SELECT** for at least one second, then exit and relaunch the game to check the result. I haven't confirmed the shortcut on Vita yet.
 
 Some games hide objects near the edges. Menus, videos and 2D backgrounds may still look stretched.
 
