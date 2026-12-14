@@ -14,6 +14,8 @@ POPSWide widens the view in PS1 games on PSP and PS Vita, with experimental supp
 
 **PSP and PS Vita**
 
+Already installed? Replace just `popswide.prx` to keep your settings and saved choices.
+
 1. Copy the `popswide` folder from `POPSWide/seplugins/` to `seplugins/` **on the same storage as your PS1 games**. If your games are on an SD card or Memory Stick, install it there. If they're on PSP Go internal storage, install it there. If you use both, install a copy on each.
 2. Add the matching line to your existing plugin list for each storage location. Keep the other entries intact.
 
@@ -23,7 +25,9 @@ POPSWide widens the view in PS1 games on PSP and PS Vita, with experimental supp
      `ms0:/seplugins/popswide/popswide.prx 1`
 
    Use `ms0:` for the card and `ef0:` for PSP Go internal storage.
-3. Start a PS1 game. Press **HOME** and set the screen mode to **Full Screen**.
+3. On PSP, start a PS1 game. Press **HOME** and set the screen mode to **Full Screen**.
+
+**On Vita**, look for `seplugins` inside your `pspemu` folder. For Adrenaline, use the PRO line in `POPS.TXT`. For Epinephrine 8 or newer, use the ARK line in whichever list you already use (`plugins.txt` or `EPIplugins.txt`). Add the entry only once. Use Adrenaline's display settings to adjust the picture.
 
 On PSP, tap **L + R + SELECT** to see the current mode. Hold the same buttons for at least one second to switch modes or turn widescreen off. Your choice is saved per game. Some changes take effect after you exit and relaunch the game.
 
@@ -31,37 +35,46 @@ On PSP, tap **L + R + SELECT** to see the current mode. Hold the same buttons fo
 
 ### PPSSPP 2.0 for Windows (experimental)
 
-First check that the PS1 game runs in PPSSPP with Sony firmware. Enable plugins in PPSSPP. Skip the PSP plugin list above.
+If you already play PS1 games through Sony's PS1 player (POPS) in PPSSPP, set this up once. POPSWide will start automatically, even for games you add later. No game IDs or extra tools needed.
 
-1. Open `POPSWide/seplugins/popswide/` in the extracted ZIP. Copy the two files to **different folders** under PPSSPP's memory stick root. Create missing folders. Keep any existing `popswide.ini` and preferences.
+**Already using POPSWide 0.5.14 in PPSSPP?** Open `PSP/PLUGINS/popswide/plugin.ini` and add `ALL = true` under `[games]`. That's it. Keep your other entries and settings. Games you turned off stay off.
 
-   | File | Destination |
+**First time installing?** Keep your existing `popswide.ini` if you have one.
+
+1. Check that your PS1 game runs in PPSSPP with Sony PSP firmware. Enable plugins in PPSSPP. Skip the ARK and PRO steps above.
+2. Open PPSSPP's memory stick folder. Copy these three files from the unzipped `POPSWide` folder. Create any missing folders.
+
+   | File in the download | Where it goes on the memory stick |
    | --- | --- |
-   | `popswide.prx` | `PSP/PLUGINS/popswide/popswide.prx` |
-   | `popswide.ini` | `seplugins/popswide/popswide.ini` |
+   | `PPSSPP/plugin.ini` | `PSP/PLUGINS/popswide/` |
+   | `seplugins/popswide/popswide.prx` | `PSP/PLUGINS/popswide/` |
+   | `seplugins/popswide/popswide.ini` | `seplugins/popswide/` |
 
-2. Create `PSP/PLUGINS/popswide/plugin.ini` next to the PRX. Save the following as plain text. If you already have this file, keep your game list.
+3. Start your PS1 game normally. If the view is wider but you still see black bars, adjust the display layout for that game in PPSSPP.
+
+**Seeing "Loaded plugin: 'POPSWide'" when you start a PSP game?** That's a message from PPSSPP. You may also see it in homebrew or the PSP menu. POPSWide checks for Sony's PS1 player and exits immediately if it isn't running. Your PSP games play and look the same as before.
+
+I checked the wider view in the opening scenes of Crash Bandicoot and Spyro the Dragon on 64-bit Windows. POPSWide targets 16:9. 21:9 widescreen, automatic screen fitting, Community patches and POPSWide's own on-screen messages aren't supported in PPSSPP.
+
+Android is untested. If you're happy with DuckStation or RetroArch on Android, there's no need to switch.
+
+<details>
+<summary>Display settings I used for Crash Bandicoot</summary>
+
+In a 960 × 544 window, I used these values in the game’s settings file. Other games may need different values.
 
 ```ini
-[options]
-type=prx
-filename=popswide.prx
-name=POPSWide
-version=1
-[games]
-SCUS94900=true
-SLUS00797=true
+[DisplayLayout.Landscape]
+DisplayStretch=False
+DisplayScale=1.5
+DisplayAspectRatio=1.3235
 ```
 
-3. The example enables the US versions of Crash Bandicoot and Ridge Racer Type 4. For another PS1 game, add its ID without a dash under `[games]`, for example `SCES01000=true`. Launch the game from a fresh boot. To disable POPSWide for a game, remove its line and relaunch.
-
-4. If the picture looks narrow, adjust that game's display layout. In a 960 x 544 window, Crash Bandicoot was tested with `DisplayStretch=False`, `DisplayScale=1.5` and `DisplayAspectRatio=1.3235` under `[DisplayLayout.Landscape]`. Check the edges and menus before keeping those settings. Other games may need different values.
-
-Generic mode widened the view in the Crash Bandicoot intro on Windows x64. Some scenery can have gaps at the edges. Automatic fitting, Community patches and on-screen notifications are unavailable in PPSSPP. Android is untested. POPSWide targets 16:9 and does not support 21:9.
+</details>
 
 <p align="center"><img src="assets/compatibility.png" width="800" alt="Compatibility"></p>
 
-PSP and Vita require custom firmware. I've tested POPS on PSP-1000, PSP-2000, PSP-3000, PSP Go, PSP Street and PS Vita 1000. I haven't tested PS Vita 2000 yet.
+PSP and Vita require custom firmware. On earlier versions, I tested POPS on PSP-1000, PSP-2000, PSP-3000, PSP Go, PSP Street and PS Vita 1000. I haven't tested PS Vita 2000 yet.
 
 **PS Vita (Adrenaline)** displays PS1 games differently, so POPSWide can't show on-screen notifications. Widescreen can still work without them. To try switching modes, hold **L + R + SELECT** for at least one second, then exit and relaunch the game to check the result. I haven't confirmed the shortcut on Vita yet.
 
@@ -106,8 +119,8 @@ Community mode uses an optional [PWIX v3 database](release/DATABASE.md). Put `pa
 
 - [Default settings](release/popswide.ini). Set `presentation_fit=0` if the picture looks too tall.
 - Set `failure_logs=0` to disable automatic reports. Diagnostics are off by default. To save a `capture-*.log` on normal exit, set `diagnostic=1` in `popswide.ini` before launch. Set it back to `0` afterward.
-- To update, replace only `popswide.prx`. Keep your settings and saved choices.
-- To uninstall, remove the POPSWide entry and its folder, then restart the game.
+- In PPSSPP, remove `PSP/PLUGINS/popswide/` to stop loading the plugin. Keep `seplugins/popswide/` to save your settings.
+- To uninstall on PSP or Vita, remove the POPSWide entry and its folder, then restart the game.
 
 ### Source
 
