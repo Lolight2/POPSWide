@@ -10,7 +10,7 @@ POPSWide widens the view in PS1 games on PSP and PS Vita. It works automatically
 
 <p align="center"><a name="instructions"></a><img src="assets/instructions.png" width="800" alt="Instructions"></p>
 
-1. [Download POPSWide 0.5.12 (test release)](https://github.com/Lolight2/POPSWide/releases/download/v0.5.12-test/POPSWide-v0.5.12-test.zip) and unzip it.
+1. [Download POPSWide 0.5.13 (test release)](https://github.com/Lolight2/POPSWide/releases/download/v0.5.13-test/POPSWide-v0.5.13-test.zip) and unzip it.
 2. Copy the `popswide` folder from `POPSWide/seplugins/` to `seplugins/` **on the same storage as your PS1 games**. If your games are on an SD card or Memory Stick, install it there. If they're on PSP Go internal storage, install it there. If you use both, install a copy on each.
 3. Add the matching line to your existing plugin list for each storage location. Keep the other entries intact.
 
@@ -68,12 +68,12 @@ Community mode uses an optional [PWIX v3 database](release/DATABASE.md). Put `pa
 ### Settings and removal
 
 - [Default settings](release/popswide.ini). Set `presentation_fit=0` if the picture looks too tall.
-- Set `failure_logs=0` to disable automatic reports. Hold **L + R + START** for a second to start or stop a manual capture.
+- Set `failure_logs=0` to disable automatic reports. Diagnostics are off by default. To save a `capture-*.log` on normal exit, set `diagnostic=1` in `popswide.ini` before launch. Set it back to `0` afterward.
 - To update, replace only `popswide.prx`. Keep your settings and saved choices.
 - To uninstall, remove the POPSWide entry and its folder, then restart the game.
 
 ### Source
 
-[Build and test instructions](BUILD.md) · [Plugin source](src/universal_plugin.c) · [Third-party notices](release/LICENSES.txt) · [ZIP checksum](https://github.com/Lolight2/POPSWide/releases/download/v0.5.12-test/POPSWide-v0.5.12-test.zip.sha256)
+[Build and test instructions](BUILD.md) · [Plugin source](src/universal_plugin.c) · [Third-party notices](release/LICENSES.txt) · [ZIP checksum](https://github.com/Lolight2/POPSWide/releases/download/v0.5.13-test/POPSWide-v0.5.13-test.zip.sha256)
 
 </details>

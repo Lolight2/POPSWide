@@ -25,7 +25,6 @@ PSP_MODULE_INFO("POPSWide", 0x1000, 0, 5);
 #define RAM_BASE 0x09800000U
 #define RAM_SIZE 0x200000U
 #define PATCH_CHORD (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER | PSP_CTRL_SELECT)
-#define CAPTURE_CHORD (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER | PSP_CTRL_START)
 static volatile int running;
 static SceUID worker=-1, db_fd=-1;
 static char directory[80];
@@ -54,7 +53,7 @@ static int experimental_manual;
 static char running_serial[11];
 static PwNative native;
 static int current_method,restart_required,saved_method;
-static unsigned int capture_vertices,capture_time;
+static unsigned int capture_time;
 static unsigned int failure_seen,report_sequence,osd_attempts,osd_draw_count,osd_invalid;
 static unsigned int failure_count,failure_suppressed;
 static int report_storage_failed,report_quota_full;
@@ -166,7 +165,7 @@ static void log_character(void *context, int c) {
 static void log_event(const char *format, ...) {
     char prefix[40]; unsigned int i; va_list ap;
     /* Keep bounded initialization/event evidence even with verbose capture OFF.
-       Only failures and explicit diagnostic stop cause filesystem writes. */
+       Only failures and configured capture on exit cause filesystem writes. */
     snprintf(prefix,sizeof(prefix),"[%u ms] ",(sceKernelGetSystemTimeLow()-started)/1000U);
     for (i=0;prefix[i];++i) log_character(NULL,prefix[i]);
     va_start(ap,format); prnt(log_character,NULL,format,ap); va_end(ap);
@@ -236,7 +235,7 @@ static void failure_log(unsigned int kind,const char *reason) {
     }
     m=sceKernelFindModuleByName("pops");
     n=snprintf(header,sizeof(header),
-        "POPSWide 0.5.12 failure=%u reason=%s\nfw=%08X model=%d serial=%s storage=%s\n"
+        "POPSWide 0.5.13 failure=%u reason=%s\nfw=%08X model=%d serial=%s storage=%s\n"
         "status=%s preference=%d effective=%d restart=%d community=%s\n"
         "probe hits=%u rtpt=%u rtps=%u accumulator_changed=%u predicted_clamp_changed=%u done=%u osd_bridge_disabled=%d\n"
         "sample0 hits=%u ir1=%08X q=%08X ofx=%08X out=%08X:%08X seq=%u\n"
@@ -340,61 +339,10 @@ static int flush_log(void) {
     log_used=0; /* Explicit stop or shutdown only; never a frame write. */
     return saved;
 }
-static void capture_begin(unsigned int fw,const char *serial,unsigned int range,
-                          int selected,int requested,int active) {
-    log_used=log_writes=log_dropped=0;
-    run_count=guard_misses=condition_fails=restore_conflicts=guards_applied=0;
-    capture_active=1;
-    log_event("CAPTURE_BEGIN fw=%08X model=%d serial=%s candidates=%u selected=%d requested=%d applied=%d\n",
-              fw,sceKernelGetModel(),serial,range,selected,requested,active);
-    log_event("PREFERENCE value=%d storage=%s (-1=unset -2=damaged; damaged means OFF)\n",preference,directory);
-    log_event("STATUS %s\n",runtime_label);
-    log_event("FAILURE_REPORTS enabled=%d created=%u suppressed=%u launch_limit=3 bytes_limit=8192 retained_limit=%u quota_full=%d storage_error=%d\n",
-              options.failure_logs,failure_count,failure_suppressed,options.failure_log_limit,report_quota_full,report_storage_failed);
-    capture_vertices=pw_native_vertices(&native);capture_time=sceKernelGetSystemTimeLow();
-    log_event("NATIVE supported=%d installed=%d base=%08X stub=%08X mode=%u method=%d saved=%d restart=%d reason=%s center_offset=%d\n",
-              native.supported,native.installed,native.base,native.stub_address,pw_native_mode(&native),current_method,
-              preference,restart_required,native.reason?native.reason:"disabled",native.offset);
-    log_event("NATIVE_CONTEXT module_id=%u text_size=%X crc=%08X expected=%08X\n",native.module_id,native.text_size,native.context_crc,PW_GTE_CRC);
-    log_event("INIT community=%s presentation=%s OSD attempts=%u draws=%u invalid=%u frame=%08X stride=%u format=%u\n",
-              community_reason,native.presentation_reason?native.presentation_reason:"disabled",osd_attempts,osd_draw_count,osd_invalid,last_frame,last_stride,last_format);
-    log_event("PRESENT center=%d fit=%d admitted=%d x=%d y=%d fitted=%d failed=%d\n",options.presentation_auto,options.presentation_fit,native.presentation,native.offset_x,native.offset,native.fitted,native.present_failed);
-    log_event("PRESENT_CLIP target_inclusive=%d,%d..%d,%d active=%d applied=%u constrained=%u (not framebuffer pixel evidence)\n",(int)native.clip[0],(int)native.clip[1],(int)native.clip[2],(int)native.clip[3],native.clip_active,(unsigned int)native.clip_applied,(unsigned int)native.clip_rejected);
-    if(options.generic || options.presentation_auto || options.presentation_fit) {
-        SceModule *m=sceKernelFindModuleByName("pops");
-        if(m) log_event("POPS_MODULE attr=%X version=%02X.%02X gp=%08X text=%08X+%X segments=%u\n",
-                       m->attribute,m->version[1],m->version[0],m->gp_value,m->text_addr,m->text_size,m->nsegment);
-    }
-    if(native.presentation) {
-        volatile uint16_t *gpu=(volatile uint16_t *)0x13610;
-        volatile int16_t *v=(volatile int16_t *)0x041BBE00;
-        log_event("SONY_DISPLAY range=%u..%u nominal=%ux%u rect_first=%d,%d..%d,%d center=%d (metadata, not safe crop bounds)\n",
-                  gpu[4],gpu[5],gpu[6],gpu[7],v[2],v[3],v[7],v[8],native.offset);
-    }
-    { void *frame=0,*vram=sceGeEdramGetAddr();int stride=0,format=0;PwPictureBounds bounds;
-      unsigned int size=sceGeEdramGetSize();uintptr_t at,base;unsigned int bytes;
-      if(sceDisplayGetFrameBuf(&frame,&stride,&format,PSP_DISPLAY_SETBUF_IMMEDIATE)>=0 && frame && vram &&
-         stride>=480 && stride<=1024 && format>=0 && format<=3) {
-        at=(uintptr_t)frame&0x1FFFFFFFU;base=(uintptr_t)vram&0x1FFFFFFFU;
-        bytes=(unsigned int)stride*272U*(format==3?4U:2U);
-        if(size>=0x200000U && size<=0x400000U && at>=base && at-base<=size && bytes<=size-(unsigned int)(at-base) &&
-           pw_picture_bounds(frame,stride,format,&bounds))
-          log_event("PRESENTATION framebuffer=%08X stride=%d format=%d sampled_nonblack=%u,%u,%u,%u lit=%u/%u overlay_may_be_present=1 mode=unknown NOT_SAFE_CROP_BOUNDS\n",
-                    (unsigned int)at,stride,format,bounds.left,bounds.top,bounds.right,bounds.bottom,bounds.lit,bounds.samples);
-      }
-    }
-    if(selected) log_event("PATCH name=%s flags=%u codes=%u signatures=%u id=%02X%02X%02X%02X\n",
-                           program.name,program.flags,program.count,program.signature_count,
-                           program.id[0],program.id[1],program.id[2],program.id[3]);
-    else if(!range) log_event("NO_PATCH serial=%s: no 16:9 program in database\n",serial);
-    else log_event("NO_SELECTION manual=%u unrestorable=%u guard_missed=%u signature_missed=%u policy_gated=%u\n",
-                   selection_stats.manual,selection_stats.unrestorable,selection_stats.guard_missed,
-                   selection_stats.signature_missed,selection_stats.policy_gated);
-}
 static int capture_end(void) {
     capture_finalizing=1;
     log_event("NATIVE_END metrics=%d vertices=%u interval_us=%u center_offset=%d live_mode=%u (throughput only; NOT frame rate)\n",
-              native.metrics,pw_native_vertices(&native)-capture_vertices,sceKernelGetSystemTimeLow()-capture_time,
+              native.metrics,pw_native_vertices(&native),sceKernelGetSystemTimeLow()-capture_time,
               native.offset,pw_native_mode(&native));
     log_event("CAPTURE_END runs=%u guard_misses=%u already_applied=%u failed_conditions=%u restore_conflicts=%u suppressed_writes=%u dropped_bytes=%u\n",
               run_count,guard_misses,guards_applied,condition_fails,restore_conflicts,
@@ -771,8 +719,9 @@ static int worker_main(SceSize args,void *argp) {
     log_event("STARTUP worker active config=%s plugin=%s\n",directory,plugin_directory);
     startup_stage="worker active";startup_error=0;
     capture_active=options.diagnostic;
+    if(capture_active) capture_time=sceKernelGetSystemTimeLow();
     activation_feedback=options.osd_startup;
-    log_event("POPSWide 0.5.12 unified fw=%08X model=%d launch=%.180s\n",fw,sceKernelGetModel(),filename);
+    log_event("POPSWide 0.5.13 unified fw=%08X model=%d launch=%.180s\n",fw,sceKernelGetModel(),filename);
     if(!options.enabled || !options.fullscreen) {log_event("DISABLED config/display policy\n");goto done;}
     for(i=0;i<200 && running;++i) {
         game=sceKernelGetGameInfo();
@@ -894,7 +843,6 @@ static int worker_main(SceSize args,void *argp) {
         memset(&pad,0,sizeof(pad));
         if(sceCtrlPeekBufferPositive(&pad,1)>0) {
             if((pad.Buttons&PATCH_CHORD)==PATCH_CHORD && !(pad.Buttons&PSP_CTRL_START)) chord=1;
-            else if((pad.Buttons&CAPTURE_CHORD)==CAPTURE_CHORD && !(pad.Buttons&PSP_CTRL_SELECT)) chord=2;
         }
         if(chord!=pressed) {
             if(pressed==1 && !chord && !latched && now-held_since>=100000U && options.osd_toggle) {
@@ -906,61 +854,52 @@ static int worker_main(SceSize args,void *argp) {
             latched=1;
             osd_reminder=0;
             /* Automatic failure deduplication lasts for the entire launch. */
-            if(chord==1) {
-                if((options.generic || preference>=PW_PREF_COMMUNITY) && !blacklist &&
-                   (options.generic || eligible_count || native.installed || preference>0)) {
-                    int community=eligible_count!=0;
-                    int generic_available=options.generic || preference==PW_PREF_GENERIC;
-                    int from=preference==PW_PREF_OFF?0:(preference==PW_PREF_GENERIC?3:(preference==PW_PREF_COMMUNITY?2:
-                             (current_method?current_method:(requested?2:0))));
-                    int next=from==2?(generic_available?3:0):(from==3?0:(community?2:(generic_available?3:0)));
-                    result=serial[0]?preference_file(serial,1,next):-1;
-                    if(result<0) {failure_log(10,"manual preference save failed");if(options.osd_toggle)osd_show("POPSWIDE: PREFERENCE SAVE FAILED");}
-                    else {
-                        preference=saved_method=next;
-                        log_event("METHOD_SAVE requested=%d current=%d saved=%d\n",next,current_method,result);
-                        if(session_wrote_patch || native.installed) {
-                            restart_required=1;requested=0;restore_pending=active;restore_tries=0;
-                            status(ST_OFF,options.osd_toggle);
-                        } else if(next==PW_PREF_GENERIC && start_generic(options.osd_toggle)) requested=0;
-                        else if(next==PW_PREF_GENERIC) {
-                            requested=0;status(ST_NONE,options.osd_toggle);
-                            failure_log(3,native.reason?native.reason:"generic disabled in configuration");
-                        }
-                        else {
-                            requested=next!=0;selection_attempts=attempts_exhausted=0;next_selection=now;last=999;
-                            activation_feedback=options.osd_toggle;pending_since=now;
-                            status(requested?ST_PENDING:ST_OFF,options.osd_toggle);
-                        }
-                    }
-                }
-                else if(first==end) status(ST_NONE,options.osd_toggle);
-                else if(blacklist || !eligible_count) status(state,options.osd_toggle);
+            if((options.generic || preference>=PW_PREF_COMMUNITY) && !blacklist &&
+               (options.generic || eligible_count || native.installed || preference>0)) {
+                int community=eligible_count!=0;
+                int generic_available=options.generic || preference==PW_PREF_GENERIC;
+                int from=preference==PW_PREF_OFF?0:(preference==PW_PREF_GENERIC?3:(preference==PW_PREF_COMMUNITY?2:
+                         (current_method?current_method:(requested?2:0))));
+                int next=from==2?(generic_available?3:0):(from==3?0:(community?2:(generic_available?3:0)));
+                result=serial[0]?preference_file(serial,1,next):-1;
+                if(result<0) {failure_log(10,"manual preference save failed");if(options.osd_toggle)osd_show("POPSWIDE: PREFERENCE SAVE FAILED");}
                 else {
-                    requested=!requested;
-                    result=preference_file(serial,1,requested);
-                    if(result>=0) preference=requested;
-                    log_event("TOGGLE requested=%d applied=%d preference_save=%d\n",requested,active,result);
-                    if(result<0) {failure_log(10,"manual preference save failed");if(options.osd_toggle) osd_show("POPSWIDE: PREFERENCE SAVE FAILED");}
-                    if(!requested) {
-                        restore_pending=active;restore_tries=0;
-                        status(ST_OFF,result>=0 && options.osd_toggle);
-                    } else {
-                        /* Explicit retries reset only the bounded readiness budget. */
-                        selection_attempts=attempts_exhausted=0;next_selection=now;last=999;
-                        log_event("RETRY_BEGIN budget=180 preference_ON is intent, not applied state\n");
-                        restore_tries=0;
+                    preference=saved_method=next;
+                    log_event("METHOD_SAVE requested=%d current=%d saved=%d\n",next,current_method,result);
+                    if(session_wrote_patch || native.installed) {
+                        restart_required=1;requested=0;restore_pending=active;restore_tries=0;
+                        status(ST_OFF,options.osd_toggle);
+                    } else if(next==PW_PREF_GENERIC && start_generic(options.osd_toggle)) requested=0;
+                    else if(next==PW_PREF_GENERIC) {
+                        requested=0;status(ST_NONE,options.osd_toggle);
+                        failure_log(3,native.reason?native.reason:"generic disabled in configuration");
+                    }
+                    else {
+                        requested=next!=0;selection_attempts=attempts_exhausted=0;next_selection=now;last=999;
                         activation_feedback=options.osd_toggle;pending_since=now;
-                        status(ST_PENDING,result>=0 && options.osd_toggle);
+                        status(requested?ST_PENDING:ST_OFF,options.osd_toggle);
                     }
                 }
-            } else if(capture_active) {int saved=capture_end();
-                if(!saved) failure_log(11,"diagnostic capture save failed");
-                if(options.osd_toggle) osd_show(saved?"POPSWIDE: DIAGNOSTICS SAVED":"POPSWIDE: DIAGNOSTICS ERROR");}
+            }
+            else if(first==end) status(ST_NONE,options.osd_toggle);
+            else if(blacklist || !eligible_count) status(state,options.osd_toggle);
             else {
-                capture_begin(fw,serial,end-first,selected,requested,active);
-                log_event("RUNTIME state=%d eligible=%u attempts=%u exhausted=%d confidence=%d\n",state,eligible_count,selection_attempts,attempts_exhausted,confidence);
-                if(options.osd_toggle) osd_show("POPSWIDE: DIAGNOSTICS ON");
+                requested=!requested;
+                result=preference_file(serial,1,requested);
+                if(result>=0) preference=requested;
+                log_event("TOGGLE requested=%d applied=%d preference_save=%d\n",requested,active,result);
+                if(result<0) {failure_log(10,"manual preference save failed");if(options.osd_toggle) osd_show("POPSWIDE: PREFERENCE SAVE FAILED");}
+                if(!requested) {
+                    restore_pending=active;restore_tries=0;
+                    status(ST_OFF,result>=0 && options.osd_toggle);
+                } else {
+                    /* Explicit retries reset only the bounded readiness budget. */
+                    selection_attempts=attempts_exhausted=0;next_selection=now;last=999;
+                    log_event("RETRY_BEGIN budget=180 preference_ON is intent, not applied state\n");
+                    restore_tries=0;
+                    activation_feedback=options.osd_toggle;pending_since=now;
+                    status(ST_PENDING,result>=0 && options.osd_toggle);
+                }
             }
         }
         if(requested && current_method!=PW_PREF_GENERIC && !restart_required && !selected && eligible_count && !attempts_exhausted && (int32_t)(now-next_selection)>=0) {
