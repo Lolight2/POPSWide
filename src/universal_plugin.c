@@ -168,6 +168,13 @@ static void log_event(const char *format, ...) {
        Only failures and configured capture on exit cause filesystem writes. */
     snprintf(prefix,sizeof(prefix),"[%u ms] ",(sceKernelGetSystemTimeLow()-started)/1000U);
     for (i=0;prefix[i];++i) log_character(NULL,prefix[i]);
+    /* PPSSPP lacks Sysclib prnt. Retain the event label in its bounded
+       history. The separate failure header still contains formatted details. */
+    if(runtime_fw==PW_UNRESOLVED_IMPORT) {
+        while(*format && *format!='%' && *format!='\n') log_character(NULL,*format++);
+        log_character(NULL,'\n');
+        return;
+    }
     va_start(ap,format); prnt(log_character,NULL,format,ap); va_end(ap);
 }
 static void native_discovery_log(void) {
@@ -235,7 +242,7 @@ static void failure_log(unsigned int kind,const char *reason) {
     }
     m=sceKernelFindModuleByName("pops");
     n=snprintf(header,sizeof(header),
-        "POPSWide 0.5.13 failure=%u reason=%s\nfw=%08X model=%d serial=%s storage=%s\n"
+        "POPSWide 0.5.14 failure=%u reason=%s\nfw=%08X model=%d serial=%s storage=%s\n"
         "status=%s preference=%d effective=%d restart=%d community=%s\n"
         "probe hits=%u rtpt=%u rtps=%u accumulator_changed=%u predicted_clamp_changed=%u done=%u osd_bridge_disabled=%d\n"
         "sample0 hits=%u ir1=%08X q=%08X ofx=%08X out=%08X:%08X seq=%u\n"
@@ -701,7 +708,9 @@ static uint32_t readiness_fingerprint(const PwBus *bus) {
     return hash;
 }
 static int worker_main(SceSize args,void *argp) {
-    const char *filename=sceKernelInitFileName();char serial[11]={0},embedded[11],compact[10];
+    int emu;
+    const char *filename;
+    char serial[11]={0},embedded[11],compact[10];
     SceGameInfo *game;PspSysmemPartitionInfo part;unsigned int fw,i,changed=0;
     unsigned int held_since=0,stable=0,next_selection=0,last_poll=0,last_run=0,restore_tries=0;
     uint32_t first=0,end=0,fingerprint=0;int requested=0,selected=0,result,last=999,latched=0,pressed=0;
@@ -710,8 +719,11 @@ static int worker_main(SceSize args,void *argp) {
     PwBus bus={(void *)RAM_BASE,RAM_SIZE,bus_read,bus_write};
     (void)args;(void)argp;
     state=ST_PENDING;eligible_count=selection_attempts=0;preference=PW_PREF_UNSET;
-    if(!filename) filename="";
     fw=runtime_fw=(unsigned int)sceKernelDevkitVersion();
+    emu=pw_ppsspp_pops(fw);
+    if(fw==PW_UNRESOLVED_IMPORT && !emu) return 0;
+    filename=emu?"ms0:/":sceKernelInitFileName();
+    if(!filename) filename="";
     if(!discover_config(filename)) {
         log_event("STARTUP configuration failed stage=%s error=%08X plugin=%s launch=%.160s\n",startup_stage,(unsigned int)startup_error,plugin_directory,filename);
         failure_log(0,"startup configuration unavailable; no rendering initialization attempted");return 0;
@@ -720,8 +732,12 @@ static int worker_main(SceSize args,void *argp) {
     startup_stage="worker active";startup_error=0;
     capture_active=options.diagnostic;
     if(capture_active) capture_time=sceKernelGetSystemTimeLow();
+    if(emu) {
+        options.experimental=options.osd=options.osd_toggle=options.osd_startup=0;
+        options.presentation_fit=options.presentation_auto=0;
+    }
     activation_feedback=options.osd_startup;
-    log_event("POPSWide 0.5.13 unified fw=%08X model=%d launch=%.180s\n",fw,sceKernelGetModel(),filename);
+    log_event("POPSWide 0.5.14 unified fw=%08X model=%d launch=%.180s\n",fw,sceKernelGetModel(),filename);
     if(!options.enabled || !options.fullscreen) {log_event("DISABLED config/display policy\n");goto done;}
     for(i=0;i<200 && running;++i) {
         game=sceKernelGetGameInfo();
@@ -735,20 +751,28 @@ static int worker_main(SceSize args,void *argp) {
               sceKernelFindModuleByName("popsloader")!=NULL,sceKernelFindModuleByName("popscore")!=NULL,game?game->title_id:"");
     log_event("ENV EPI_Popcorn=%d Adrenaline_Popcorn=%d (observation only; capability signatures decide hooks)\n",
               sceKernelFindModuleByName("EPI-PopcornManager")!=NULL,sceKernelFindModuleByName("PopcornManager")!=NULL);
-    if(!sceKernelFindModuleByName("pops") || (fw!=0x06060010U && fw!=0x06060110U) ||
+    if(!sceKernelFindModuleByName("pops") || (!emu && fw!=0x06060010U && fw!=0x06060110U) ||
        sceKernelFindModuleByName("POPSWideLab") || sceKernelFindModuleByName("POPSWideNext")) {
         log_event("REJECT default POPS 6.60/6.61 and single unified module required\n");
         platform_ok=0;community_reason="default POPS 6.60/6.61 and single unified module required";
         native.reason=community_reason;failure_log(1,community_reason);
     }
     {int disc_ok=0;
-     for(i=0;i<3 && running;++i) {
+     for(i=0;i<3 && running && !emu;++i) {
         if(disc_serial(filename,embedded)) {disc_ok=1;break;}
         log_event("DISC_ID attempt=%u stage=%s result=%08X format=%s prefix=%08X\n",i+1,disc_stage,(unsigned int)disc_error,disc_format,disc_prefix);
         if(!strcmp(disc_stage,"PSAR format") || !strcmp(disc_stage,"disc ID format"))break;
         if(i<2)sceKernelDelayThread(150000);
      }
-    if(!loader_serial(game,serial)) {
+    if(emu) {
+        /* PPSSPP passes no launch path. Use the loader ID for preferences
+           only, even when a Community database is present. */
+        identity_ok=0;
+        identity_issue=loader_serial(game,serial)?2:1;
+        if(identity_issue==1) serial[0]=0;
+        community_reason="PPSSPP Generic only";
+    }
+    else if(!loader_serial(game,serial)) {
         if(disc_ok) {memcpy(serial,embedded,11);log_event("IDENTITY independent disc key; loader title unavailable\n");}
         else {identity_ok=0;identity_issue=1;community_reason="loader and embedded identity unavailable; no safe preference key";serial[0]=0;}
     }
@@ -814,7 +838,8 @@ static int worker_main(SceSize args,void *argp) {
     if(eligible_count) community_reason="structurally eligible; awaiting independent memory checks";
     if(experimental_manual) {requested=0;log_event("TIER manual_start=1 saved_ON_is_intent no boot writes; explicit session ON required\n");}
     memset(&part,0,sizeof(part));part.size=sizeof(part);
-    if(sceKernelQueryMemoryPartitionInfo(2,&part)<0 || RAM_BASE<part.startaddr || part.memsize<RAM_SIZE ||
+    if(emu) {eligible_count=0;community_reason="PPSSPP Generic only";}
+    else if(sceKernelQueryMemoryPartitionInfo(2,&part)<0 || RAM_BASE<part.startaddr || part.memsize<RAM_SIZE ||
        RAM_BASE-part.startaddr>part.memsize-RAM_SIZE) {log_event("REJECT RAM window outside partition\n");
         eligible_count=0;community_reason="PS1 RAM window outside user partition";failure_log(8,community_reason);}
     log_event("IDENTITY serial=%s candidates=%u eligible=%u RAM=%08X partition=%08X+%08X\n",serial,end-first,eligible_count,RAM_BASE,part.startaddr,part.memsize);

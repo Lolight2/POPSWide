@@ -5,10 +5,30 @@
 #include <pspsysmem_kernel.h>
 #include <psploadcore.h>
 #include <pspintrman.h>
+#include <pspinit.h>
+#include <pspiofilemgr.h>
 #endif
 #include "native_pops.h"
 #include "database.h"
 #include <string.h>
+/* Stock PPSSPP 2.0 cannot resolve the kernel DevkitVersion import.
+   Never use its error code alone to authorize the emulator path. */
+int pw_ppsspp_pops(unsigned int fw) {
+    unsigned int flag=0;
+    return fw==PW_UNRESOLVED_IMPORT && sceIoDevctl("emulator:",3,0,0,&flag,sizeof(flag))==0 &&
+           flag==1 && sceKernelApplicationType()==PSP_INIT_KEYCONFIG_POPS;
+}
+
+static int user_window(const PwNative *p,PspSysmemPartitionInfo *part) {
+    memset(part,0,sizeof(*part));part->size=sizeof(*part);
+    if(!p->emulator) return sceKernelQueryMemoryPartitionInfo(2,part)>=0;
+    /* PPSSPP lacks the kernel partition query. Restrict segment and allocator
+       results to the common user range of the original 32 MiB PSP map.
+       Never infer Community RAM or authorize presentation from this range. */
+    part->startaddr=0x08800000U;part->memsize=0x01800000U;
+    return 1;
+}
+
 static const uint32_t offsets[2]={0x107F4,0x10A44};
 static int inside(const SceModule *m,uint32_t at,uint32_t n) {
     unsigned int i;
@@ -35,21 +55,21 @@ int pw_native_prepare(PwNative *p,unsigned int fw) {
     if(!m) return 0;
     p->base=m->text_addr;p->text_size=m->text_size;p->module_id=(uint32_t)m->modid;
     p->reason="firmware is not 6.60/6.61";
-    if(fw!=0x06060010 && fw!=0x06060110) return 0;
+    p->emulator=pw_ppsspp_pops(fw);
+    if(!p->emulator && fw!=0x06060010 && fw!=0x06060110) return 0;
     /* Version is identification metadata, not an executable capability. Vita
        reports 1.27; every hook still needs its complete audited context. */
     p->reason="POPS privilege/alignment mismatch";
     if((m->attribute&~0x0207U)!=0 || (m->text_addr&3) || !m->nsegment || m->nsegment>4) return 0;
     p->reason="POPS executable segment outside user partition";
-    memset(&part,0,sizeof(part));part.size=sizeof(part);
     if(m->text_size<0x11000 || m->text_size>0x200000 || (m->text_size&3) ||
-       sceKernelQueryMemoryPartitionInfo(2,&part)<0 || m->text_addr<part.startaddr ||
+       !user_window(p,&part) || m->text_addr<part.startaddr ||
        part.memsize<m->text_size || m->text_addr-part.startaddr>part.memsize-m->text_size ||
        !inside(m,m->text_addr,m->text_size)) return 0;
     /* Presentation has its own complete context. A GTE mismatch must not
        disable an independently verified presentation adapter. */
     p->text_fingerprint=pw_crc32((const unsigned char *)(uintptr_t)p->base,256);
-    pw_present_prepare(p);
+    if(!p->emulator) pw_present_prepare(p);
     /* Do not equate native text size or module GP metadata with raw ELF values.
        The self-contained trampoline preserves the incoming GP, never uses the
        module-header GP and requires the entire Sony register context. Scan only
@@ -103,16 +123,17 @@ int pw_native_install(PwNative *p,int metrics) {
     if(!p->supported || !matches(p)) {p->reason="POPS module changed before installation";return 0;}
     /* Recheck immediately before allocation; refuse another plugin's hooks. */
     if(context_crc(p)!=PW_GTE_CRC) {p->reason="GTE context changed before installation";return 0;}
-    p->block=sceKernelAllocPartitionMemory(2,"POPSWideGTE",PSP_SMEM_High,bytes,0);
+    p->block=sceKernelAllocPartitionMemory(2,"POPSWideGTE",p->emulator?PSP_SMEM_Low:PSP_SMEM_High,bytes,0);
     if(p->block<0) {p->reason="user allocation failed";return 0;}
     code=sceKernelGetBlockHeadAddr(p->block);p->stub_address=(uint32_t)(uintptr_t)code;
     p->reason="allocated trampoline range/alignment/jump validation failed";
-    memset(&part,0,sizeof(part));part.size=sizeof(part);
-    if(!code || (p->stub_address&15) || sceKernelQueryMemoryPartitionInfo(2,&part)<0 ||
+    if(!code || (p->stub_address&15) || !user_window(p,&part) ||
        p->stub_address<part.startaddr || part.memsize<bytes ||
        p->stub_address-part.startaddr>part.memsize-bytes ||
        (p->stub_address<0x09A00000 && p->stub_address+bytes>0x09800000) ||
        ((p->hook[0]^p->stub_address)&0xF0000000U) || p->stub_address>=0x80000000U) goto fail;
+    if(p->emulator && p->stub_address<p->base+p->text_size &&
+       p->stub_address+bytes>p->base) goto fail;
     memset(code,0,bytes);
     /* Verify execution permissions with a bounded USER thread before patching Sony. */
     code[64]=0x24020055;code[65]=0x03E00008;code[66]=0;flush(p->stub_address+256,12);

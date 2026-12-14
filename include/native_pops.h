@@ -7,6 +7,8 @@ extern "C" {
 #define PW_GTE_BEGIN 0x106ACU
 #define PW_GTE_END 0x10B14U
 #define PW_GTE_CRC 0x9810D77EU
+#define PW_UNRESOLVED_IMPORT 0x8002013AU
+int pw_ppsspp_pops(unsigned int firmware);
 #define PW_NATIVE_BYTES 512U
 #define PW_GTE_PROBES 2U
 typedef struct {
@@ -19,6 +21,7 @@ typedef struct {
 typedef struct {
     uint32_t base, text_size, mode_address, table_address, stub_address,module_id,context_crc,gte_begin;
     uint32_t hook[2], jump[2], counter[2];
+    int emulator;
     int block, supported, installed, presentation, offset, metrics;
     unsigned int stable, last_check;
     uint32_t observation[2];

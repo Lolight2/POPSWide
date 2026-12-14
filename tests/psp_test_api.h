@@ -26,6 +26,10 @@ typedef struct { unsigned int size, startaddr, memsize, attr; } PspSysmemPartiti
 #define PSP_SEEK_END 2
 #define PSP_DISPLAY_SETBUF_IMMEDIATE 0
 #define PSP_DISPLAY_SETBUF_NEXTFRAME 1
+#define PSP_SMEM_Low 0
+#define PSP_INIT_KEYCONFIG_POPS 0x300
+int sceIoDevctl(const char *, unsigned int, void *, int, void *, int);
+int sceKernelApplicationType(void);
 #define PSP_SMEM_High 1
 #define PSP_THREAD_ATTR_USER 0x80000000U
 SceUID sceIoOpen(const char *, int, int);

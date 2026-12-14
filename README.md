@@ -10,7 +10,9 @@ POPSWide widens the view in PS1 games on PSP and PS Vita. It works automatically
 
 <p align="center"><a name="instructions"></a><img src="assets/instructions.png" width="800" alt="Instructions"></p>
 
-1. [Download POPSWide 0.5.13 (test release)](https://github.com/Lolight2/POPSWide/releases/download/v0.5.13-test/POPSWide-v0.5.13-test.zip) and unzip it.
+**PSP and PS Vita**
+
+1. [Download POPSWide 0.5.14 (test release)](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-v0.5.14-test.zip) and unzip it.
 2. Copy the `popswide` folder from `POPSWide/seplugins/` to `seplugins/` **on the same storage as your PS1 games**. If your games are on an SD card or Memory Stick, install it there. If they're on PSP Go internal storage, install it there. If you use both, install a copy on each.
 3. Add the matching line to your existing plugin list for each storage location. Keep the other entries intact.
 
@@ -24,9 +26,18 @@ POPSWide widens the view in PS1 games on PSP and PS Vita. It works automatically
 
 On PSP, tap **L + R + SELECT** to see the current mode. Hold the same buttons for at least one second to switch modes or turn widescreen off. Your choice is saved per game. Some changes take effect after you exit and relaunch the game.
 
+**PPSSPP 2.0 for Windows (experimental)**
+
+1. Make sure your PS1 game already runs in PPSSPP with Sony firmware. [Download the PPSSPP package](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-PPSSPP-v0.5.14-test.zip) ([SHA-256](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-PPSSPP-v0.5.14-test.zip.sha256)). It contains the same plugin as the PSP package.
+2. Merge the `PSP` and `seplugins` folders into your PPSSPP memory stick. Keep any existing settings and preferences. Enable plugins in PPSSPP.
+3. The included `PSP/PLUGINS/popswide/plugin.ini` enables the US versions of Crash Bandicoot and Ridge Racer Type 4. For another PS1 game, add its ID without a dash under `[games]`, for example `SCES01000=true`. Start the game from a fresh boot.
+4. Adjust the display layout for that game if the picture looks narrow. The included README has example settings.
+
+Generic mode widened the view in the Crash Bandicoot intro on Windows x64. Some scenery can have gaps at the edges. Automatic fitting, Community patches and on-screen notifications are unavailable in PPSSPP. Android is untested. POPSWide targets 16:9 and does not support 21:9.
+
 <p align="center"><img src="assets/compatibility.png" width="800" alt="Compatibility"></p>
 
-Requires custom firmware. I've tested POPS on PSP-1000, PSP-2000, PSP-3000, PSP Go, PSP Street and PS Vita 1000. I haven't tested PS Vita 2000 yet.
+PSP and Vita require custom firmware. I've tested POPS on PSP-1000, PSP-2000, PSP-3000, PSP Go, PSP Street and PS Vita 1000. I haven't tested PS Vita 2000 yet.
 
 **PS Vita (Adrenaline)** displays PS1 games differently, so POPSWide can't show on-screen notifications. Widescreen can still work without them. To try switching modes, hold **L + R + SELECT** for at least one second, then exit and relaunch the game to check the result. I haven't confirmed the shortcut on Vita yet.
 
@@ -76,6 +87,6 @@ Community mode uses an optional [PWIX v3 database](release/DATABASE.md). Put `pa
 
 ### Source
 
-[Build and test instructions](BUILD.md) · [Plugin source](src/universal_plugin.c) · [Third-party notices](release/LICENSES.txt) · [ZIP checksum](https://github.com/Lolight2/POPSWide/releases/download/v0.5.13-test/POPSWide-v0.5.13-test.zip.sha256)
+[Build and test instructions](BUILD.md) · [Plugin source](src/universal_plugin.c) · [Third-party notices](release/LICENSES.txt) · [ZIP checksum](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-v0.5.14-test.zip.sha256)
 
 </details>
