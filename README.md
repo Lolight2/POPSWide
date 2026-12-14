@@ -6,15 +6,16 @@ I used Codex, Claude and Mistral to help develop and document this plugin.
 
 <p align="center"><img src="assets/summary.png" width="800" alt="Summary"></p>
 
-POPSWide widens the view in PS1 games on PSP and PS Vita. It works automatically in many 3D games, with no game-specific patches to install.
+POPSWide widens the view in PS1 games on PSP and PS Vita, with experimental support for PPSSPP on Windows. It works automatically in many 3D games, with no game-specific patches to install.
 
 <p align="center"><a name="instructions"></a><img src="assets/instructions.png" width="800" alt="Instructions"></p>
 
+[Download POPSWide 0.5.14 (test release)](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-v0.5.14-test.zip) and unzip it. The same ZIP works for PSP, PS Vita and PPSSPP. Follow only the steps for your platform.
+
 **PSP and PS Vita**
 
-1. [Download POPSWide 0.5.14 (test release)](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-v0.5.14-test.zip) and unzip it.
-2. Copy the `popswide` folder from `POPSWide/seplugins/` to `seplugins/` **on the same storage as your PS1 games**. If your games are on an SD card or Memory Stick, install it there. If they're on PSP Go internal storage, install it there. If you use both, install a copy on each.
-3. Add the matching line to your existing plugin list for each storage location. Keep the other entries intact.
+1. Copy the `popswide` folder from `POPSWide/seplugins/` to `seplugins/` **on the same storage as your PS1 games**. If your games are on an SD card or Memory Stick, install it there. If they're on PSP Go internal storage, install it there. If you use both, install a copy on each.
+2. Add the matching line to your existing plugin list for each storage location. Keep the other entries intact.
 
    - **ARK** in `seplugins/plugins.txt`  
      `pops, ms0:/seplugins/popswide/popswide.prx, on`
@@ -22,16 +23,39 @@ POPSWide widens the view in PS1 games on PSP and PS Vita. It works automatically
      `ms0:/seplugins/popswide/popswide.prx 1`
 
    Use `ms0:` for the card and `ef0:` for PSP Go internal storage.
-4. Start a PS1 game. Press **HOME** and set the screen mode to **Full Screen**.
+3. Start a PS1 game. Press **HOME** and set the screen mode to **Full Screen**.
 
 On PSP, tap **L + R + SELECT** to see the current mode. Hold the same buttons for at least one second to switch modes or turn widescreen off. Your choice is saved per game. Some changes take effect after you exit and relaunch the game.
 
-**PPSSPP 2.0 for Windows (experimental)**
+<a name="ppsspp"></a>
 
-1. Make sure your PS1 game already runs in PPSSPP with Sony firmware. [Download the PPSSPP package](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-PPSSPP-v0.5.14-test.zip) ([SHA-256](https://github.com/Lolight2/POPSWide/releases/download/v0.5.14-test/POPSWide-PPSSPP-v0.5.14-test.zip.sha256)). It contains the same plugin as the PSP package.
-2. Merge the `PSP` and `seplugins` folders into your PPSSPP memory stick. Keep any existing settings and preferences. Enable plugins in PPSSPP.
-3. The included `PSP/PLUGINS/popswide/plugin.ini` enables the US versions of Crash Bandicoot and Ridge Racer Type 4. For another PS1 game, add its ID without a dash under `[games]`, for example `SCES01000=true`. Start the game from a fresh boot.
-4. Adjust the display layout for that game if the picture looks narrow. The included README has example settings.
+### PPSSPP 2.0 for Windows (experimental)
+
+First check that the PS1 game runs in PPSSPP with Sony firmware. Enable plugins in PPSSPP. Skip the PSP plugin list above.
+
+1. Open `POPSWide/seplugins/popswide/` in the extracted ZIP. Copy the two files to **different folders** under PPSSPP's memory stick root. Create missing folders. Keep any existing `popswide.ini` and preferences.
+
+   | File | Destination |
+   | --- | --- |
+   | `popswide.prx` | `PSP/PLUGINS/popswide/popswide.prx` |
+   | `popswide.ini` | `seplugins/popswide/popswide.ini` |
+
+2. Create `PSP/PLUGINS/popswide/plugin.ini` next to the PRX. Save the following as plain text. If you already have this file, keep your game list.
+
+```ini
+[options]
+type=prx
+filename=popswide.prx
+name=POPSWide
+version=1
+[games]
+SCUS94900=true
+SLUS00797=true
+```
+
+3. The example enables the US versions of Crash Bandicoot and Ridge Racer Type 4. For another PS1 game, add its ID without a dash under `[games]`, for example `SCES01000=true`. Launch the game from a fresh boot. To disable POPSWide for a game, remove its line and relaunch.
+
+4. If the picture looks narrow, adjust that game's display layout. In a 960 x 544 window, Crash Bandicoot was tested with `DisplayStretch=False`, `DisplayScale=1.5` and `DisplayAspectRatio=1.3235` under `[DisplayLayout.Landscape]`. Check the edges and menus before keeping those settings. Other games may need different values.
 
 Generic mode widened the view in the Crash Bandicoot intro on Windows x64. Some scenery can have gaps at the edges. Automatic fitting, Community patches and on-screen notifications are unavailable in PPSSPP. Android is untested. POPSWide targets 16:9 and does not support 21:9.
 
