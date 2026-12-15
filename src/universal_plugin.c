@@ -242,7 +242,7 @@ static void failure_log(unsigned int kind,const char *reason) {
     }
     m=sceKernelFindModuleByName("pops");
     n=snprintf(header,sizeof(header),
-        "POPSWide 0.5.14 failure=%u reason=%s\nfw=%08X model=%d serial=%s storage=%s\n"
+        "POPSWide 0.5.15 failure=%u reason=%s\nfw=%08X model=%d serial=%s storage=%s\n"
         "status=%s preference=%d effective=%d restart=%d community=%s\n"
         "probe hits=%u rtpt=%u rtps=%u accumulator_changed=%u predicted_clamp_changed=%u done=%u osd_bridge_disabled=%d\n"
         "sample0 hits=%u ir1=%08X q=%08X ofx=%08X out=%08X:%08X seq=%u\n"
@@ -461,9 +461,26 @@ static void plugin_location(SceSize size,const void *args) {
     last=strrchr(path,'/');if(!last || (size_t)(last-path)>=sizeof(plugin_directory))return;
     *last=0;strcpy(plugin_directory,path);
 }
-static int discover_config(const char *launch) {
+static int discover_config(const char *launch,int emulator) {
     char canonical[80];int root,result;
     config_opened=0;
+    /* Go (05g) has two loader paths but only one data directory. Try the
+       same relative install on both volumes, including custom PRX paths.
+       Only a missing INI permits fallback, never a disabled or broken one. */
+    if(!emulator && sceKernelGetModel()==4) {
+        const char *standard="/seplugins/popswide";
+        const char *suffix=plugin_directory[0]?plugin_directory+4:standard;
+        for(root=2;root>=1;--root) {
+            const char *volume=root==2?"ef0:":"ms0:";
+            snprintf(canonical,sizeof(canonical),"%s%s",volume,suffix);
+            result=config(canonical);if(result>=0)return result;
+            if(strcmp(suffix,standard)) {
+                snprintf(canonical,sizeof(canonical),"%s%s",volume,standard);
+                result=config(canonical);if(result>=0)return result;
+            }
+        }
+        return 0;
+    }
     if(plugin_directory[0]) {
         result=config(plugin_directory);if(result>=0)return result;
         root=device(plugin_directory);
@@ -724,7 +741,7 @@ static int worker_main(SceSize args,void *argp) {
     if(fw==PW_UNRESOLVED_IMPORT && !emu) return 0;
     filename=emu?"ms0:/":sceKernelInitFileName();
     if(!filename) filename="";
-    if(!discover_config(filename)) {
+    if(!discover_config(filename,emu)) {
         log_event("STARTUP configuration failed stage=%s error=%08X plugin=%s launch=%.160s\n",startup_stage,(unsigned int)startup_error,plugin_directory,filename);
         failure_log(0,"startup configuration unavailable; no rendering initialization attempted");return 0;
     }
@@ -737,7 +754,7 @@ static int worker_main(SceSize args,void *argp) {
         options.presentation_fit=options.presentation_auto=0;
     }
     activation_feedback=options.osd_startup;
-    log_event("POPSWide 0.5.14 unified fw=%08X model=%d launch=%.180s\n",fw,sceKernelGetModel(),filename);
+    log_event("POPSWide 0.5.15 unified fw=%08X model=%d launch=%.180s\n",fw,sceKernelGetModel(),filename);
     if(!options.enabled || !options.fullscreen) {log_event("DISABLED config/display policy\n");goto done;}
     for(i=0;i<200 && running;++i) {
         game=sceKernelGetGameInfo();
@@ -1051,7 +1068,7 @@ int module_start(SceSize args,void *argp) {
         if(result<0) {error=result;sceKernelDeleteThread(worker);worker=-1;start_failed=1;}}
     if(start_failed) {
         const char *boot=sceKernelInitFileName();
-        discover_config(boot);runtime_fw=sceKernelDevkitVersion();
+        runtime_fw=sceKernelDevkitVersion();discover_config(boot,runtime_fw==PW_UNRESOLVED_IMPORT);
         startup_stage="worker thread creation/start";startup_error=error;
         log_event("STARTUP worker failed error=%08X plugin=%s\n",(unsigned int)error,plugin_directory);
         failure_log(28,"POPSWide worker thread creation/start failed");

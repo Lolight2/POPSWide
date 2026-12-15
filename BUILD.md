@@ -8,7 +8,7 @@ make -j2
 
 The output is `popswide.prx`. Install it with [the default INI](release/popswide.ini) as described in the [README](README.md). A database is optional.
 
-The test release was reproduced with psp-gcc 15.2.0. Its PRX SHA-256 is `4f85100e5a0f345e0677abf7ea72cfa158b6d80f7973b7f0129ded8bff80ae3d`.
+The test release was reproduced with psp-gcc 15.2.0. Its PRX SHA-256 is `27b77ddff79c225f8a90b0456bdf5554f73aef6b9e038ee2d2fefc43f9457ce3`.
 
 ## Changing the presentation code
 
